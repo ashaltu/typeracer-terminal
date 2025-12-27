@@ -1,0 +1,10 @@
+{
+    "code": "english",
+    "display_name": "English",
+    "direction": "ltr",
+    "speed_metric": "wpm",
+    "speed_unit": "WPM",
+    "has_diacritics": false,
+    "basic_strips_diacritics": false,
+    "resources_path": "resources/languages/english/"
+}

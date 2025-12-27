@@ -1,0 +1,10 @@
+{
+    "code": "arabic",
+    "display_name": "Arabic",
+    "direction": "rtl",
+    "speed_metric": "cpm",
+    "speed_unit": "CPM",
+    "has_diacritics": true,
+    "basic_strips_diacritics": true,
+    "resources_path": "resources/languages/arabic/"
+}
