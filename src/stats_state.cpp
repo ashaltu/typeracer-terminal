@@ -150,10 +150,22 @@ bool StatsState::HandleInput(int ch) {
             SelectNext();
             return true;
         case KEY_LEFT:
-            PreviousPage();
+            // In race history view, left arrow does page navigation
+            // In other views, go back
+            if (current_view_ == View::kRaceHistory) {
+                PreviousPage();
+            } else {
+                GoBack();
+            }
             return true;
         case KEY_RIGHT:
-            NextPage();
+            // In race history view, right arrow does page navigation
+            // In other views, activate selection
+            if (current_view_ == View::kRaceHistory) {
+                NextPage();
+            } else {
+                ActivateSelection();
+            }
             return true;
         case '\n':
         case KEY_ENTER:

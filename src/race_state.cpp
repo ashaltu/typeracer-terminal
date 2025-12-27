@@ -162,16 +162,18 @@ void RaceState::UpdateRace() {
         std::chrono::duration_cast<std::chrono::milliseconds>(now - race_start_)
             .count();
 
-    // Update player progress and speed
-    int typed_chars = input_field_.GetCorrectChars();
-    if (total_characters_ > 0) {
-        player_progress_ = static_cast<double>(typed_chars) / total_characters_;
-    }
+    // Update player progress and speed (only if not finished)
+    if (!player_finished_) {
+        int typed_chars = input_field_.GetCorrectChars();
+        if (total_characters_ > 0) {
+            player_progress_ = static_cast<double>(typed_chars) / total_characters_;
+        }
 
-    // Calculate player speed
-    if (elapsed_ms > 0) {
-        player_speed_ =
-            game_->GetLanguageAdapter()->CalculateSpeed(typed_chars, elapsed_ms);
+        // Calculate player speed
+        if (elapsed_ms > 0) {
+            player_speed_ =
+                game_->GetLanguageAdapter()->CalculateSpeed(typed_chars, elapsed_ms);
+        }
     }
 
     // Update bots
@@ -189,6 +191,13 @@ void RaceState::UpdateRace() {
         player_finished_ = true;
         player_position_ = next_position_++;
         recorder_.Stop();
+
+        // Calculate final speed based on actual typing duration
+        int64_t finish_duration = recorder_.GetDuration();
+        if (finish_duration > 0) {
+            player_speed_ = game_->GetLanguageAdapter()->CalculateSpeed(
+                input_field_.GetCorrectChars(), finish_duration);
+        }
     }
 
     // Check for race completion
@@ -314,7 +323,7 @@ bool RaceState::HandleInput(int ch) {
         return false;
     }
 
-    // Handle escape to return to menu
+    // Handle escape to return to menu (always available)
     if (ch == constants::kKeyBack) {
         game_->PopState();
         return true;
@@ -327,8 +336,8 @@ bool RaceState::HandleInput(int ch) {
         return true;
     }
 
-    // Handle 'q' to quit
-    if (ch == constants::kKeyQuit) {
+    // Handle 'q' to quit - only when NOT actively racing
+    if (status_ != RaceStatus::kRacing && ch == constants::kKeyQuit) {
         game_->PopState();
         return true;
     }
@@ -392,9 +401,18 @@ void RaceState::Render() {
     race_track_.SetRacers(BuildRacerList());
     race_track_.Render();
 
-    // Render input field below track
+    // Render input field below track (with dynamic height for text wrapping)
     int input_y = track_y + track_height + 1;
-    int input_height = 4;
+    input_field_.SetBounds(input_y, 2, track_width, 4);  // Set width first
+    int input_height = input_field_.GetRequiredHeight();
+    // Limit height to avoid overflow
+    int max_input_height = height - input_y - 4;
+    if (input_height > max_input_height) {
+        input_height = max_input_height;
+    }
+    if (input_height < 4) {
+        input_height = 4;
+    }
     input_field_.SetBounds(input_y, 2, track_width, input_height);
     input_field_.Render();
 

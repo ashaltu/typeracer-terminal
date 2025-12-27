@@ -80,6 +80,7 @@ bool MenuState::HandleInput(int ch) {
         case KEY_DOWN:
             SelectNext();
             return true;
+        case KEY_RIGHT:
         case '\n':
         case KEY_ENTER:
             ActivateSelection();

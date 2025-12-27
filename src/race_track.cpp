@@ -36,19 +36,29 @@ int RaceTrack::GetRequiredHeight(int num_racers) {
 
 int RaceTrack::GetRacerX(double progress) const {
     // Movement is from right to left
-    // At progress 0, racer is at right side (width - margin - emoji width)
-    // At progress 1, racer is at left side (margin)
-    int usable_width = width_ - constants::kTrackLeftMargin -
-                       constants::kTrackRightMargin - 15;  // Reserve space for name/status
-    if (usable_width < 10) {
-        usable_width = 10;
-    }
+    // At progress 0, racer is at right side
+    // At progress 1, racer is at the finish line (after status area)
+
+    // Reserve space for status text (e.g., "1st place!" or "123 WPM")
+    int status_width = 16;
 
     int start_x = x_ + width_ - constants::kTrackRightMargin - 3;  // Right side (start)
-    int end_x = x_ + constants::kTrackLeftMargin + 1;  // Left side (finish)
+    int end_x = x_ + status_width + 2;  // Left side (finish), after status area
+
+    // Ensure there's meaningful space to move
+    if (end_x >= start_x) {
+        end_x = x_ + status_width + 2;
+        start_x = end_x + 20;  // Minimum track length
+    }
 
     // Linear interpolation from start to end based on progress
     double position = start_x - (progress * (start_x - end_x));
+
+    // Clamp to ensure vehicle doesn't go past the finish line
+    if (position < end_x) {
+        position = end_x;
+    }
+
     return static_cast<int>(position);
 }
 

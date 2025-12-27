@@ -64,6 +64,9 @@ class InputField {
     // Render the input field with target text and user input
     void Render();
 
+    // Get required height for the input field based on text
+    int GetRequiredHeight() const;
+
  private:
     // Render for LTR languages
     void RenderLTR();
@@ -76,6 +79,10 @@ class InputField {
 
     // Update current word index based on input position
     void UpdateWordIndex();
+
+    // Calculate wrapped lines for a text
+    std::vector<std::pair<size_t, size_t>> CalculateWrappedLines(
+        const std::u32string& text, int max_width) const;
 
     std::string target_text_;
     std::string input_text_;
@@ -92,6 +99,9 @@ class InputField {
     int correct_chars_;
     int total_attempts_;
     bool in_error_state_;
+
+    // Track error characters that need to be backspaced
+    std::u32string error_chars_;
 
     // Track which words have been misspelled
     std::set<int> misspelled_word_indices_;

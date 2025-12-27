@@ -135,6 +135,15 @@ bool SettingsState::HandleInput(int ch) {
             SelectNext();
             return true;
         case KEY_LEFT:
+            // If on Back option or option with no choices, go back
+            if (selected_index_ >= 0 &&
+                selected_index_ < static_cast<int>(settings_.size())) {
+                if (settings_[selected_index_].type == SettingType::kBack ||
+                    settings_[selected_index_].options.empty()) {
+                    game_->ChangeState(std::make_unique<MenuState>(game_));
+                    return true;
+                }
+            }
             ChangeOption(-1);
             return true;
         case KEY_RIGHT:
