@@ -198,9 +198,12 @@ void RaceState::UpdateRace() {
             player_speed_ = game_->GetLanguageAdapter()->CalculateSpeed(
                 input_field_.GetCorrectChars(), finish_duration);
         }
+
+        // Save results immediately when player finishes
+        SaveResults();
     }
 
-    // Check for race completion
+    // Check for race completion (all racers finished)
     CheckRaceCompletion();
 }
 
@@ -215,7 +218,7 @@ void RaceState::CheckRaceCompletion() {
 
     if (all_finished && status_ != RaceStatus::kFinished) {
         status_ = RaceStatus::kFinished;
-        SaveResults();
+        // Results already saved when player finished
     }
 }
 
@@ -424,8 +427,13 @@ void RaceState::Render() {
             RenderCountdown();
             break;
         case RaceStatus::kRacing: {
-            std::string status = "Type the text above! | ESC: Menu | Q: Quit";
-            game_->DrawCenteredText(status_y, status);
+            if (player_finished_) {
+                // Show player stats even while bots are still racing
+                RenderRaceComplete();
+            } else {
+                std::string status = "Type the text above! | ESC: Menu | Q: Quit";
+                game_->DrawCenteredText(status_y, status);
+            }
             break;
         }
         case RaceStatus::kFinished:
@@ -437,7 +445,16 @@ void RaceState::Render() {
 void RaceState::RenderCountdown() {
     int width = game_->GetTerminalWidth();
     int height = game_->GetTerminalHeight();
-    int center_y = height / 2;
+
+    // Calculate position below the input field area
+    int track_height = RaceTrack::GetRequiredHeight(constants::kTotalRacers);
+    int input_height = input_field_.GetRequiredHeight();
+    int countdown_y = 2 + track_height + 1 + input_height + 2;
+
+    // Ensure it doesn't go off screen
+    if (countdown_y >= height - 2) {
+        countdown_y = height - 4;
+    }
 
     std::string countdown_text;
     if (countdown_value_ > 0) {
@@ -447,22 +464,24 @@ void RaceState::RenderCountdown() {
     }
 
     attron(COLOR_PAIR(constants::kColorCountdown) | A_BOLD);
-    game_->DrawCenteredText(center_y, countdown_text);
+    game_->DrawCenteredText(countdown_y, countdown_text + " - Get ready to type!");
     attroff(COLOR_PAIR(constants::kColorCountdown) | A_BOLD);
-
-    game_->DrawCenteredText(center_y + 2, "Get ready to type!");
 }
 
 void RaceState::RenderRaceComplete() {
     int width = game_->GetTerminalWidth();
+    int height = game_->GetTerminalHeight();
     int track_height = RaceTrack::GetRequiredHeight(constants::kTotalRacers);
-    int input_height = 4;
-    int result_y = 2 + track_height + 1 + input_height + 2;
+    int input_height = input_field_.GetRequiredHeight();
+    int result_y = 2 + track_height + 1 + input_height + 1;
 
-    // Show position
-    std::string position_text = "You finished in " +
-                                utils::GetOrdinalSuffix(player_position_) +
-                                " place!";
+    // Ensure we don't go past screen bounds
+    if (result_y >= height - 4) {
+        result_y = height - 5;
+    }
+
+    // Show position and stats in a compact format
+    std::string position_text = utils::GetOrdinalSuffix(player_position_) + " place!";
 
     int pos_attr = A_BOLD;
     if (player_position_ == 1) {
@@ -471,41 +490,41 @@ void RaceState::RenderRaceComplete() {
         pos_attr |= COLOR_PAIR(constants::kColorHighlight);
     }
 
+    // Compact stats line
+    std::string speed_unit = game_->GetLanguageAdapter()->GetSpeedUnit();
+    std::string stats_line = std::to_string(static_cast<int>(player_speed_)) + " " + speed_unit +
+                             " | " +
+                             std::to_string(static_cast<int>(input_field_.GetAccuracy() * 100)) + "% acc" +
+                             " | " + utils::FormatDuration(recorder_.GetDuration());
+
     attron(pos_attr);
-    game_->DrawCenteredText(result_y, position_text);
+    game_->DrawCenteredText(result_y, position_text + " - " + stats_line);
     attroff(pos_attr);
 
-    // Show stats
-    std::string speed_unit = game_->GetLanguageAdapter()->GetSpeedUnit();
-    std::string speed_text = "Speed: " + std::to_string(static_cast<int>(player_speed_)) +
-                             " " + speed_unit;
-    std::string accuracy_text =
-        "Accuracy: " + std::to_string(static_cast<int>(input_field_.GetAccuracy() * 100)) + "%";
-    std::string duration_text = "Time: " + utils::FormatDuration(recorder_.GetDuration());
-
-    game_->DrawCenteredText(result_y + 2, speed_text);
-    game_->DrawCenteredText(result_y + 3, accuracy_text);
-    game_->DrawCenteredText(result_y + 4, duration_text);
-
-    // Show misspelled words if any
+    // Show misspelled words if any (on next line)
     auto misspelled = input_field_.GetMisspelledWords();
-    if (!misspelled.empty()) {
+    if (!misspelled.empty() && result_y + 1 < height - 2) {
         std::string misspelled_text = "Misspelled: ";
-        for (size_t i = 0; i < misspelled.size() && i < 5; ++i) {
+        int max_chars = width - 4 - static_cast<int>(misspelled_text.length());
+        int chars_used = 0;
+        for (size_t i = 0; i < misspelled.size(); ++i) {
+            int word_len = static_cast<int>(misspelled[i].length()) + (i > 0 ? 2 : 0);
+            if (chars_used + word_len > max_chars) {
+                misspelled_text += "...";
+                break;
+            }
             if (i > 0) misspelled_text += ", ";
             misspelled_text += misspelled[i];
-        }
-        if (misspelled.size() > 5) {
-            misspelled_text += "...";
+            chars_used += word_len;
         }
 
         attron(COLOR_PAIR(constants::kColorError));
-        game_->DrawCenteredText(result_y + 6, misspelled_text);
+        game_->DrawCenteredText(result_y + 1, misspelled_text);
         attroff(COLOR_PAIR(constants::kColorError));
     }
 
-    // Instructions
-    game_->DrawCenteredText(result_y + 8, "Press 'n' for new race | ESC: Menu | Q: Quit");
+    // Instructions at bottom
+    game_->DrawCenteredText(height - 2, "'n': New race | ESC: Menu | 'q': Quit");
 }
 
 }  // namespace typeracer

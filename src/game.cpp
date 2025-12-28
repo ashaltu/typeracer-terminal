@@ -106,7 +106,7 @@ void Game::Run() {
 
     auto last_update = std::chrono::steady_clock::now();
     const auto update_interval =
-        std::chrono::milliseconds(constants::kInputPollIntervalMs);
+        std::chrono::milliseconds(constants::kRaceUpdateIntervalMs);  // Use race update interval for smoother rendering
 
     while (running_) {
         // Handle state transition
@@ -126,10 +126,12 @@ void Game::Run() {
             continue;
         }
 
-        // Handle input
-        int ch = getch();
-        if (ch != ERR && current_state_) {
-            current_state_->HandleInput(ch);
+        // Handle all available input
+        int ch;
+        while ((ch = getch()) != ERR) {
+            if (current_state_) {
+                current_state_->HandleInput(ch);
+            }
         }
 
         // Update and render at regular intervals
@@ -144,7 +146,7 @@ void Game::Run() {
         }
 
         // Small sleep to prevent CPU spinning
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
 }
 
@@ -212,7 +214,7 @@ void Game::DrawCenteredText(int y, const std::string& text, int attr) {
 }
 
 void Game::ClearScreen() {
-    clear();
+    erase();  // Use erase() instead of clear() to reduce flickering
 }
 
 }  // namespace typeracer

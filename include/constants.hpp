@@ -44,13 +44,36 @@ const std::string kLanguagesResourcePath = "resources/languages/";
 const std::string kDefaultLanguage = "english";
 const std::string kDefaultCarEmoji = "\xF0\x9F\x9A\x97";  // Red car emoji
 
-// Available car emojis
+// Available vehicle emojis
 const std::vector<std::string> kCarEmojis = {
-    "\xF0\x9F\x9A\x97",  // Red car
-    "\xF0\x9F\x9A\x95",  // Taxi
-    "\xF0\x9F\x9A\x99",  // Blue car
-    "\xF0\x9F\x9A\x93",  // Police car
-    "\xF0\x9F\x8F\x8E\xEF\xB8\x8F"   // Racing car
+    "\xF0\x9F\x9A\x97",              // 🚗 Red car
+    "\xF0\x9F\x9A\x95",              // 🚕 Taxi
+    "\xF0\x9F\x9A\x99",              // 🚙 Blue car
+    "\xF0\x9F\x9A\x93",              // 🚓 Police car
+    "\xF0\x9F\x9A\x91",              // 🚑 Ambulance
+    "\xF0\x9F\x9A\x92",              // 🚒 Fire truck
+    "\xF0\x9F\x9A\x8C",              // 🚌 Bus
+    "\xF0\x9F\x9A\x8E",              // 🚎 Trolleybus
+    "\xF0\x9F\x9A\x90",              // 🚐 Minibus
+    "\xF0\x9F\x9A\x9A",              // 🚚 Truck
+    "\xF0\x9F\x9A\x9B",              // 🚛 Articulated lorry
+    "\xF0\x9F\x9A\x9C",              // 🚜 Tractor
+    "\xF0\x9F\x9B\xBB",              // 🛻 Pickup truck
+    "\xF0\x9F\x9B\xBA",              // 🛺 Auto rickshaw
+    "\xF0\x9F\x8F\x8E\xEF\xB8\x8F",  // 🏎️ Racing car
+    "\xF0\x9F\x9A\xB2",              // 🚲 Bicycle
+    "\xF0\x9F\x9B\xB4",              // 🛴 Kick scooter
+    "\xF0\x9F\x9B\xB5",              // 🛵 Motor scooter
+    "\xF0\x9F\x8F\x8D\xEF\xB8\x8F",  // 🏍️ Motorcycle
+    "\xF0\x9F\xA6\xBC",              // 🦼 Motorized wheelchair
+    "\xF0\x9F\xA6\xBD",              // 🦽 Manual wheelchair
+    "\xF0\x9F\x9A\x8B",              // 🚋 Tram car
+    "\xF0\x9F\x9A\x81",              // 🚁 Helicopter
+    "\xF0\x9F\x9B\xB8",              // 🛸 UFO
+    "\xF0\x9F\x9B\xB6",              // 🛶 Canoe
+    "\xF0\x9F\x9A\xA4",              // 🚤 Speedboat
+    "\xE2\x9B\xB5",                  // ⛵ Sailboat
+    "\xF0\x9F\x9B\xA5\xEF\xB8\x8F"   // 🛥️ Motor boat
 };
 
 // Bot names

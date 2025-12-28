@@ -37,17 +37,16 @@ int RaceTrack::GetRequiredHeight(int num_racers) {
 int RaceTrack::GetRacerX(double progress) const {
     // Movement is from right to left
     // At progress 0, racer is at right side
-    // At progress 1, racer is at the finish line (after status area)
+    // At progress 1, racer is at the finish line (right after the checkered flag)
 
-    // Reserve space for status text (e.g., "1st place!" or "123 WPM")
-    int status_width = 16;
+    // Reserve space for status text + checkered flag
+    int finish_line_x = x_ + 17;  // Where checkered flag is
+    int end_x = finish_line_x + 3;  // Right after checkered flag (flag is 2 chars wide)
 
     int start_x = x_ + width_ - constants::kTrackRightMargin - 3;  // Right side (start)
-    int end_x = x_ + status_width + 2;  // Left side (finish), after status area
 
     // Ensure there's meaningful space to move
     if (end_x >= start_x) {
-        end_x = x_ + status_width + 2;
         start_x = end_x + 20;  // Minimum track length
     }
 
@@ -151,6 +150,13 @@ void RaceTrack::Render() {
         for (int col = 1; col < width_ - 1; ++col) {
             mvaddch(y_ + row, x_ + col, ' ');
         }
+    }
+
+    // Draw checkered flag finish line (one per lane, as a vertical column)
+    // Position it after the status area
+    int finish_x = x_ + 17;  // After status text area
+    for (int i = 1; i < height_ - 1; ++i) {
+        mvprintw(y_ + i, finish_x, "\xF0\x9F\x8F\x81");  // Checkered flag emoji
     }
 
     // Draw each racer in their lane

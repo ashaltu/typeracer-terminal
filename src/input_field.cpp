@@ -217,9 +217,9 @@ std::vector<std::pair<size_t, size_t>> InputField::CalculateWrappedLines(
 int InputField::GetRequiredHeight() const {
     int max_width = width_ - 4;
     auto lines = CalculateWrappedLines(target_u32_, max_width);
-    // Need lines for target text + lines for input text + 2 for borders + 1 separator
+    // Need lines for target text + 2 for borders (input is shown inline with target)
     int target_lines = std::max(1, static_cast<int>(lines.size()));
-    return target_lines + 3;  // target lines + 1 input line + 2 borders
+    return target_lines + 2;  // target lines + 2 borders
 }
 
 void InputField::RenderLTR() {
@@ -252,76 +252,69 @@ void InputField::RenderLTR() {
     // Calculate wrapped lines for target text
     auto wrapped_lines = CalculateWrappedLines(target_u32_, max_width);
 
+    // Build combined input text (correct chars + error chars)
+    std::u32string combined_input = input_u32_;
+    combined_input += error_chars_;
+
     // Display target text with color coding and wrapping
+    // Also render the user input inline (overlaid on target text)
     int row = 0;
-    size_t char_index = 0;
 
     for (const auto& line : wrapped_lines) {
-        if (row >= height_ - 3) break;  // Leave room for input line and border
+        if (row >= height_ - 2) break;  // Leave room for border
 
         int text_y = y_ + 1 + row;
         int col = text_x;
 
         for (size_t i = 0; i < line.second && col < x_ + width_ - 2; ++i) {
             size_t idx = line.first + i;
-            std::string ch_str = utils::Utf8CharToString(target_u32_[idx]);
+            std::string target_ch_str = utils::Utf8CharToString(target_u32_[idx]);
+            int ch_width = utils::GetDisplayWidth(target_ch_str);
 
             if (idx < input_u32_.size()) {
-                // Already typed - show as dim/correct
-                attron(COLOR_PAIR(constants::kColorDimmed));
-                mvprintw(text_y, col, "%s", ch_str.c_str());
-                attroff(COLOR_PAIR(constants::kColorDimmed));
+                // Already typed correctly - show input char in green
+                std::string input_ch_str = utils::Utf8CharToString(input_u32_[idx]);
+                attron(COLOR_PAIR(constants::kColorSuccess));
+                mvprintw(text_y, col, "%s", input_ch_str.c_str());
+                attroff(COLOR_PAIR(constants::kColorSuccess));
             } else if (idx == input_u32_.size() && in_error_state_) {
-                // Current position in error state - highlight red
-                attron(COLOR_PAIR(constants::kColorError) | A_BOLD);
-                mvprintw(text_y, col, "%s", ch_str.c_str());
-                attroff(COLOR_PAIR(constants::kColorError) | A_BOLD);
+                // Current position in error state - show error chars in red
+                // Display the error characters at the current position
+                for (size_t e = 0; e < error_chars_.size() && col < x_ + width_ - 2; ++e) {
+                    std::string err_ch_str = utils::Utf8CharToString(error_chars_[e]);
+                    int err_width = utils::GetDisplayWidth(err_ch_str);
+                    attron(COLOR_PAIR(constants::kColorError) | A_BOLD);
+                    mvprintw(text_y, col, "%s", err_ch_str.c_str());
+                    attroff(COLOR_PAIR(constants::kColorError) | A_BOLD);
+                    col += err_width;
+                }
+                // Show cursor after error chars
+                if (col < x_ + width_ - 2) {
+                    mvaddch(text_y, col, '_');
+                }
+                col += ch_width;  // Move past the target char position
+                continue;  // Don't re-render this position
             } else if (idx == input_u32_.size()) {
-                // Current position - highlight
+                // Current position - show cursor
                 attron(COLOR_PAIR(constants::kColorHighlight) | A_UNDERLINE);
-                mvprintw(text_y, col, "%s", ch_str.c_str());
+                mvprintw(text_y, col, "%s", target_ch_str.c_str());
                 attroff(COLOR_PAIR(constants::kColorHighlight) | A_UNDERLINE);
             } else if (in_error_state_) {
                 // After current position while in error - show red
                 attron(COLOR_PAIR(constants::kColorError));
-                mvprintw(text_y, col, "%s", ch_str.c_str());
+                mvprintw(text_y, col, "%s", target_ch_str.c_str());
                 attroff(COLOR_PAIR(constants::kColorError));
             } else {
                 // Not yet typed - normal
-                mvprintw(text_y, col, "%s", ch_str.c_str());
+                mvprintw(text_y, col, "%s", target_ch_str.c_str());
             }
 
-            col += utils::GetDisplayWidth(ch_str);
+            col += ch_width;
         }
         row++;
     }
 
-    // Render input text on the last available line before the border
-    int input_y = y_ + height_ - 2;
-    int col = text_x;
-
-    // Render correct characters in green
-    for (size_t i = 0; i < input_u32_.size() && col < x_ + width_ - 2; ++i) {
-        std::string ch_str = utils::Utf8CharToString(input_u32_[i]);
-        attron(COLOR_PAIR(constants::kColorSuccess));
-        mvprintw(input_y, col, "%s", ch_str.c_str());
-        attroff(COLOR_PAIR(constants::kColorSuccess));
-        col += utils::GetDisplayWidth(ch_str);
-    }
-
-    // Render error characters in red
-    for (size_t i = 0; i < error_chars_.size() && col < x_ + width_ - 2; ++i) {
-        std::string ch_str = utils::Utf8CharToString(error_chars_[i]);
-        attron(COLOR_PAIR(constants::kColorError) | A_BOLD);
-        mvprintw(input_y, col, "%s", ch_str.c_str());
-        attroff(COLOR_PAIR(constants::kColorError) | A_BOLD);
-        col += utils::GetDisplayWidth(ch_str);
-    }
-
-    // Show cursor position
-    if (!IsComplete()) {
-        mvaddch(input_y, col, '_');
-    }
+    // If complete, no cursor needed
 }
 
 void InputField::RenderRTL() {
@@ -348,17 +341,17 @@ void InputField::RenderRTL() {
         }
     }
 
-    int text_x = x_ + 2;
     int max_width = width_ - 4;
 
     // Calculate wrapped lines for target text
     auto wrapped_lines = CalculateWrappedLines(target_u32_, max_width);
 
     // Display target text with color coding and wrapping (right-aligned)
+    // Also render the user input inline (overlaid on target text)
     int row = 0;
 
     for (const auto& line : wrapped_lines) {
-        if (row >= height_ - 3) break;  // Leave room for input line and border
+        if (row >= height_ - 2) break;  // Leave room for border
 
         int text_y = y_ + 1 + row;
 
@@ -379,79 +372,52 @@ void InputField::RenderRTL() {
 
         for (size_t i = 0; i < line.second && col < x_ + width_ - 2; ++i) {
             size_t idx = line.first + i;
-            std::string ch_str = utils::Utf8CharToString(target_u32_[idx]);
+            std::string target_ch_str = utils::Utf8CharToString(target_u32_[idx]);
+            int ch_width = utils::GetDisplayWidth(target_ch_str);
 
             if (idx < input_u32_.size()) {
-                attron(COLOR_PAIR(constants::kColorDimmed));
-                mvprintw(text_y, col, "%s", ch_str.c_str());
-                attroff(COLOR_PAIR(constants::kColorDimmed));
+                // Already typed correctly - show input char in green
+                std::string input_ch_str = utils::Utf8CharToString(input_u32_[idx]);
+                attron(COLOR_PAIR(constants::kColorSuccess));
+                mvprintw(text_y, col, "%s", input_ch_str.c_str());
+                attroff(COLOR_PAIR(constants::kColorSuccess));
             } else if (idx == input_u32_.size() && in_error_state_) {
-                attron(COLOR_PAIR(constants::kColorError) | A_BOLD);
-                mvprintw(text_y, col, "%s", ch_str.c_str());
-                attroff(COLOR_PAIR(constants::kColorError) | A_BOLD);
+                // Current position in error state - show error chars in red
+                for (size_t e = 0; e < error_chars_.size() && col < x_ + width_ - 2; ++e) {
+                    std::string err_ch_str = utils::Utf8CharToString(error_chars_[e]);
+                    int err_width = utils::GetDisplayWidth(err_ch_str);
+                    attron(COLOR_PAIR(constants::kColorError) | A_BOLD);
+                    mvprintw(text_y, col, "%s", err_ch_str.c_str());
+                    attroff(COLOR_PAIR(constants::kColorError) | A_BOLD);
+                    col += err_width;
+                }
+                // Show cursor after error chars
+                if (col < x_ + width_ - 2) {
+                    mvaddch(text_y, col, '_');
+                }
+                col += ch_width;
+                continue;
             } else if (idx == input_u32_.size()) {
+                // Current position - show cursor
                 attron(COLOR_PAIR(constants::kColorHighlight) | A_UNDERLINE);
-                mvprintw(text_y, col, "%s", ch_str.c_str());
+                mvprintw(text_y, col, "%s", target_ch_str.c_str());
                 attroff(COLOR_PAIR(constants::kColorHighlight) | A_UNDERLINE);
             } else if (in_error_state_) {
+                // After current position while in error - show red
                 attron(COLOR_PAIR(constants::kColorError));
-                mvprintw(text_y, col, "%s", ch_str.c_str());
+                mvprintw(text_y, col, "%s", target_ch_str.c_str());
                 attroff(COLOR_PAIR(constants::kColorError));
             } else {
-                mvprintw(text_y, col, "%s", ch_str.c_str());
+                // Not yet typed - normal
+                mvprintw(text_y, col, "%s", target_ch_str.c_str());
             }
 
-            col += utils::GetDisplayWidth(ch_str);
+            col += ch_width;
         }
         row++;
     }
 
-    // Render input text on the last available line before the border (right-aligned)
-    int input_y = y_ + height_ - 2;
-
-    // Calculate input width for right-alignment
-    int input_width = utils::GetDisplayWidth(input_text_);
-    int error_width = 0;
-    for (size_t i = 0; i < error_chars_.size(); ++i) {
-        error_width += utils::GetDisplayWidth(utils::Utf8CharToString(error_chars_[i]));
-    }
-    int total_input_width = input_width + error_width;
-
-    int input_start_x = x_ + width_ - 3 - total_input_width;
-    if (input_start_x < x_ + 2) {
-        input_start_x = x_ + 2;
-    }
-
-    int col = input_start_x;
-
-    // Render correct characters in green
-    for (size_t i = 0; i < input_u32_.size() && col < x_ + width_ - 2; ++i) {
-        std::string ch_str = utils::Utf8CharToString(input_u32_[i]);
-        int ch_width = utils::GetDisplayWidth(ch_str);
-
-        attron(COLOR_PAIR(constants::kColorSuccess));
-        mvprintw(input_y, col, "%s", ch_str.c_str());
-        attroff(COLOR_PAIR(constants::kColorSuccess));
-
-        col += ch_width;
-    }
-
-    // Render error characters in red
-    for (size_t i = 0; i < error_chars_.size() && col < x_ + width_ - 2; ++i) {
-        std::string ch_str = utils::Utf8CharToString(error_chars_[i]);
-        int ch_width = utils::GetDisplayWidth(ch_str);
-
-        attron(COLOR_PAIR(constants::kColorError) | A_BOLD);
-        mvprintw(input_y, col, "%s", ch_str.c_str());
-        attroff(COLOR_PAIR(constants::kColorError) | A_BOLD);
-
-        col += ch_width;
-    }
-
-    // Show cursor position (after the typed text)
-    if (!IsComplete()) {
-        mvaddch(input_y, col, '_');
-    }
+    // If complete, no cursor needed
 }
 
 }  // namespace typeracer

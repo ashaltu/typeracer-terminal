@@ -345,86 +345,77 @@ void StatsState::RenderRaceDetail() {
     int width = game_->GetTerminalWidth();
     int height = game_->GetTerminalHeight();
 
-    game_->DrawCenteredText(2, "Race Details", A_BOLD);
+    game_->DrawCenteredText(1, "Race Details", A_BOLD);
 
     if (selected_race_ == nullptr) {
         game_->DrawCenteredText(height / 2, "Error: No race selected");
         return;
     }
 
-    int y = 5;
+    int y = 3;
+    int left_col = 2;
+    int right_col = width / 2;
 
-    // Race info
-    game_->DrawCenteredText(y++, "Date: " + selected_race_->date_time);
-    y++;
-
+    // Race info - use two columns
     std::string mode_str =
         (selected_race_->mode == GameMode::kBasic) ? "Basic" : "Advanced";
-    game_->DrawCenteredText(y++, "Mode: " + mode_str);
 
-    game_->DrawCenteredText(y++, "Language: " + selected_race_->language);
-    y++;
+    mvprintw(y, left_col, "Date: %s", selected_race_->date_time.c_str());
+    mvprintw(y, right_col, "Mode: %s | Lang: %s", mode_str.c_str(), selected_race_->language.c_str());
+    y += 2;
 
-    // Stats
+    // Stats in two columns
     attron(A_BOLD);
-    game_->DrawCenteredText(y++, "--- Results ---");
+    mvprintw(y, left_col, "--- Results ---");
     attroff(A_BOLD);
     y++;
 
-    game_->DrawCenteredText(
-        y++, "Position: " + utils::GetOrdinalSuffix(selected_race_->finish_position));
+    // Left column: Position, Speed, Accuracy
+    mvprintw(y, left_col, "Position: %s", utils::GetOrdinalSuffix(selected_race_->finish_position).c_str());
+    mvprintw(y, right_col, "Speed: %d", static_cast<int>(selected_race_->speed));
+    y++;
 
-    game_->DrawCenteredText(
-        y++, "Speed: " + std::to_string(static_cast<int>(selected_race_->speed)));
+    mvprintw(y, left_col, "Accuracy: %d%%", static_cast<int>(selected_race_->accuracy));
+    mvprintw(y, right_col, "Duration: %s", utils::FormatDuration(selected_race_->duration_ms).c_str());
+    y++;
 
-    game_->DrawCenteredText(
-        y++,
-        "Accuracy: " + std::to_string(static_cast<int>(selected_race_->accuracy)) + "%");
+    mvprintw(y, left_col, "Characters: %d/%d", selected_race_->correct_chars, selected_race_->total_chars);
+    y++;
 
-    game_->DrawCenteredText(
-        y++, "Duration: " + utils::FormatDuration(selected_race_->duration_ms));
-
-    game_->DrawCenteredText(
-        y++, "Characters: " + std::to_string(selected_race_->correct_chars) + "/" +
-                 std::to_string(selected_race_->total_chars));
-
-    // Misspelled words
+    // Misspelled words (full width)
     if (!selected_race_->misspelled_words.empty()) {
         y++;
         attron(COLOR_PAIR(constants::kColorError));
         std::string misspelled = "Misspelled: ";
-        for (size_t i = 0;
-             i < selected_race_->misspelled_words.size() && i < 5; ++i) {
+        int max_chars = width - 4 - static_cast<int>(misspelled.length());
+        int chars_used = 0;
+        for (size_t i = 0; i < selected_race_->misspelled_words.size(); ++i) {
+            std::string word = selected_race_->misspelled_words[i];
+            int word_len = static_cast<int>(word.length()) + (i > 0 ? 2 : 0);  // +2 for ", "
+            if (chars_used + word_len > max_chars) {
+                misspelled += "...";
+                break;
+            }
             if (i > 0) misspelled += ", ";
-            misspelled += selected_race_->misspelled_words[i];
+            misspelled += word;
+            chars_used += word_len;
         }
-        if (selected_race_->misspelled_words.size() > 5) {
-            misspelled += "...";
-        }
-        game_->DrawCenteredText(y++, misspelled);
+        mvprintw(y++, left_col, "%s", misspelled.c_str());
         attroff(COLOR_PAIR(constants::kColorError));
     }
 
-    // Options
-    y = height - 8;
+    // Options at bottom - compact layout
+    y = height - 4;
 
     // Watch replay option
     if (selected_index_ == 0) {
         attron(COLOR_PAIR(constants::kColorHighlight) | A_BOLD);
-        game_->DrawCenteredText(y, "> Watch Replay <");
+        game_->DrawCenteredText(y, "> Watch Replay <   Back");
         attroff(COLOR_PAIR(constants::kColorHighlight) | A_BOLD);
     } else {
-        game_->DrawCenteredText(y, "  Watch Replay  ");
-    }
-    y += 2;
-
-    // Back option
-    if (selected_index_ == 1) {
         attron(COLOR_PAIR(constants::kColorHighlight) | A_BOLD);
-        game_->DrawCenteredText(y, "> Back <");
+        game_->DrawCenteredText(y, "  Watch Replay   > Back <");
         attroff(COLOR_PAIR(constants::kColorHighlight) | A_BOLD);
-    } else {
-        game_->DrawCenteredText(y, "  Back  ");
     }
 
     game_->DrawCenteredText(height - 2, "Up/Down: Navigate | Enter: Select | ESC: Back");
